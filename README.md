@@ -1,210 +1,160 @@
 # Supply Chain Optimizer
 
-A robust, high-performance Python library for optimizing inventory management policies and simulating supply chain strategies with order accuracy evaluation.
+A Python library for optimizing inventory management policies with interactive dashboard and comprehensive performance analysis.
 
-## Project Structure
+## What It Does
 
-- **utils/optimizer.py**: Contains the Optimizer class for inventory management and supply chain optimization
-- **utils/utils.py**: Utilities for generating sample data and other helper functions
-- **utils/config.py**: Configuration for database connections and data retrieval
-- **utils/app_utils.py**: Utility functions for the Streamlit dashboard
-- **notebooks/emea_forecaster.ipynb**: Notebook for generating forecasts using the external Forecaster package
-- **notebooks/emea_optimization.ipynb**: Notebook for running optimization logic using the Optimizer class
-- **notebooks/optim_example.ipynb**: Interactive notebook demonstrating the optimization workflow
-- **src/**: Contains example scripts and utilities
-  - **src/optim_example.py**: End-to-end example of optimization workflow
-  - **src/app.py**: Streamlit dashboard for interactive optimization
+- **Optimizes Inventory Policies**: Calculate safety stock, reorder points, and order quantities
+- **Compares Strategies**: Test Simple, Reorder Point, and Min-Max inventory strategies
+- **Analyzes Performance**: Service levels, inventory turnover, stockout analysis, and order accuracy
+- **Interactive Dashboard**: Streamlit web interface for data exploration and visualization
+- **Backtesting**: Evaluate strategies across multiple historical periods
 
-## Features
+## Key Features
 
-- **Safety Stock Calculation**: Multiple methodologies including z-score and demand variability approaches
-- **Reorder Point Determination**: Smart calculation of when to place orders using 13-week moving averages
-- **Order Quantity Optimization**: Fixed and dynamic order quantity strategies
-- **Strategy Simulation**: Test inventory policies before implementation
-- **Performance Evaluation**: Comprehensive metrics to compare strategies
-- **Strategy Summary**: Compare proposed orders against actual shipments
-- **High Performance**: Optimized for large datasets with progress indicators
-- **Lead Time Support**: Realistic inventory optimization accounting for order lead times
+- **Three Inventory Strategies** with different ordering logic
+- **Safety Stock Calculation** using z-score or demand variability methods
+- **Lead Time Support** for realistic inventory optimization
+- **Multiple Data Sources**: Sample data, CSV uploads, or database connections
+- **Comprehensive Metrics**: Service level, efficiency, and order accuracy analysis
+- **Export Results**: Download analysis as Excel files
 
-## Key Metrics
+## Installation
 
-- **Service Level**: How well inventory meets demand
-- **Inventory Efficiency**: Ratio of sales to average inventory
-- **Order Efficiency**: Ratio of sales to total shipments
-- **Order Accuracy Metrics**:
-  - **Average Order Size**: Average quantity ordered by each strategy
-  - **Average Order Difference**: Absolute difference between proposed and actual orders
-  - **Average % Difference**: Percentage difference relative to actual shipments
+```bash
+pip install -r requirements.txt
+```
 
-## Requirements
-
-- Python 3.7+
-- pandas
-- NumPy
-- SciPy
-- PySpark (for database connections and large dataset processing)
-- Streamlit (for interactive dashboard)
-- Plotly (for interactive visualizations)
+**Key Dependencies**: pandas, numpy, scipy, streamlit, plotly
 
 ## Quick Start
 
+### 1. Interactive Dashboard (Recommended)
+```bash
+streamlit run src/app.py
+```
+- Upload CSV data or use sample data
+- Configure parameters and run simulations
+- Compare strategies with interactive visualizations
+- Export results to Excel
+
+### 2. Python API
 ```python
 from utils.optimizer import Optimizer
-import pandas as pd
+from utils.utils import generate_sample_data
 
-# Load your supply chain data
-data = pd.read_csv('your_supply_chain_data.csv')
+# Generate sample data
+df = generate_sample_data(num_products=3, num_cutoffs=4)
 
-# Initialize the optimizer
+# Initialize optimizer
 optimizer = Optimizer(
-    df=data,
-    primary_keys=['country', 'distributor', 'product'],
+    df=df,
+    primary_keys=['reporter_country_code', 'reporterhq_id', 'product_number'],
     date_col='date',
-    ship_col='supply',
+    ship_col='shipment',
     inv_col='inventory',
-    sales_col='sell_in',
+    sales_col='sales',
     pred_col='prediction'
 )
 
-# Run simulations for different strategies
-optimizer.run_simulation(strategy='simple')
-optimizer.run_simulation(strategy='reorder_point')
-optimizer.run_simulation(strategy='min_max')
+# Run simulations
+for strategy in ['simple', 'reorder_point', 'min_max']:
+    optimizer.run_simulation(strategy=strategy, service_level=0.95)
 
-# Compare strategies (including actual shipments as baseline)
-comparison = optimizer.compare_strategies(
-    strategies=['simple', 'reorder_point', 'min_max']
-)
-
-# View comparison results
-print(comparison)
-
-# Save results to Excel
-comparison.to_excel('strategy_comparison.xlsx', index=False)
+# Compare results
+summary = optimizer.get_summary_results()
+print(summary)
 ```
 
-## Interactive Dashboard
-
-The project includes a Streamlit dashboard for interactive exploration and optimization:
-
-```bash
-cd src
-streamlit run app.py
+### 3. Your Own Data
+Required columns: `date`, `shipment`, `inventory`, `sales`, `prediction`, `cutoff`, `sample`
+```python
+data = pd.read_csv('your_data.csv')
+optimizer = Optimizer(df=data, primary_keys=['product_id'], ...)
 ```
 
-The dashboard provides:
-- Data exploration and visualization
-- Strategy simulation and comparison
-- Strategy summary with metrics rounded to 2 decimal places
-- Optimization of inventory policies
-- Visualization of projected inventory levels
-- Convenient action buttons for running simulations and optimizations
-
-## Strategies
-
-The Optimizer supports multiple inventory management strategies:
+## Inventory Strategies
 
 ### Simple Strategy
+Orders fixed quantity when inventory ≤ reorder point
+- **Best for**: Stable demand, high service level requirements
+- **Logic**: `order = fixed_quantity if inventory <= reorder_point else 0`
 
-The simple strategy focuses on maintaining safety stock levels above your forecast:
-
-- **Formula**: Order amount = Forecast + Safety Stock - Current Inventory
-- Best for products with stable demand patterns
-- Prioritizes service level over inventory costs
-
-### Reorder Point Strategy
-
-The reorder point strategy uses reorder points and fixed order quantities:
-
-- **Formula**: When inventory falls below reorder point, order a fixed quantity
-- Better for products with variable demand or when order costs are significant
-- Balances service levels with inventory carrying costs
+### Reorder Point Strategy  
+Orders up to target level when inventory ≤ reorder point
+- **Best for**: Variable demand, significant order costs
+- **Logic**: `order = (reorder_point + fixed_quantity - inventory) if inventory <= reorder_point else 0`
 
 ### Min-Max Strategy
-
-The min-max strategy maintains inventory between minimum and maximum levels:
-
-- **Formula**: When inventory falls below minimum, order up to maximum level
-- Good for products with seasonal demand patterns
-- Provides flexibility while controlling inventory costs
+Orders up to maximum when inventory ≤ minimum (safety stock)
+- **Best for**: Seasonal demand, space constraints
+- **Logic**: `order = (safety_stock + fixed_quantity - inventory) if inventory <= safety_stock else 0`
 
 ## Performance Metrics
 
-The simulation provides several key performance indicators:
+### Key Indicators
+- **Service Level**: % of demand fulfilled from inventory
+- **Inventory Turnover**: Sales / average inventory (efficiency)
+- **Stockout Instances**: Times when inventory couldn't meet demand
+- **Order Accuracy**: Difference between proposed vs actual orders
 
-- **Total Shipments**: Sum of orders placed
-- **Average Inventory**: Mean inventory level maintained
-- **Stockout Instances**: Number of times demand exceeds inventory
-- **Inventory Turnover**: Sales to average inventory ratio
-- **Total Orders**: Sum of orders placed
-- **Average Order Difference**: Mean absolute difference between proposed and actual orders
-- **Average Order Difference %**: Mean percentage difference relative to actual shipments
-- **Average Service Level**: Percentage of demand fulfilled
-- **Total Sales**: Sum of predicted sales in test period
+### Evaluation Method
+- **Backtesting**: Test strategies across multiple historical cutoff dates
+- **Train/Test Split**: Calculate policies on training data, evaluate on test periods
+- **Fair Comparison**: All strategies tested on identical periods
+- **Statistical Analysis**: Results aggregated across cutoffs for robustness
 
-## Implementation Details
-
-### Forecaster Integration
-
-The project uses an external package named Forecaster for generating time series predictions. The forecasting process is demonstrated in the `emea_forecaster.ipynb` notebook, which:
-
-1. Loads and preprocesses supply chain data
-2. Applies the Forecaster package to generate predictions
-3. Outputs forecast data that can be used by the Optimizer
-
-### Safety Stock Methods
-
-1. **Z-Score Method**: Safety Stock = Z × σ
-   - Z = Z-score for desired service level (e.g., 1.645 for 95%)
-   - σ = Standard deviation of historical demand
-
-2. **Demand Variability Method**: Safety Stock = Z × √(L × σ²ᴅ + D² × σ²ʟ)
-   - L = Average lead time
-   - D = Average demand
-   - σᴅ = Standard deviation of demand
-   - σʟ = Standard deviation of lead time
-
-### Moving Average for Mean Sales
-
-The optimizer uses a 13-week moving average for calculating mean sales, making the inventory optimization more responsive to recent trends rather than using a simple mean of all historical data.
-
-### Progress Indicators
-
-The optimizer includes progress indicators that show:
-- Percentage of cutoffs processed during simulation
-- Number of cutoffs processed out of total
-- Percentage of groups processed during order creation
-- Number of groups processed out of total
-
-## Advanced Usage
-
-### Customizing Simulation Parameters
+## Data Requirements
 
 ```python
-# Run simulation with custom parameters
-optimizer.run_simulation(
-    cutoff_col='cutoff',
-    strategy='min_max',
-    min_order=100,  # Minimum order quantity
-    max_order=5000,  # Maximum order quantity
-    lead_time=2     # Lead time in weeks
-)
-
-# Evaluate the simulation
-metrics = optimizer.evaluate_simulation(cutoff_col='cutoff')
+# Required columns in your data
+- date: datetime, time periods
+- primary_keys: columns identifying each product (e.g., product_id, location)
+- shipment: numeric, historical shipment quantities  
+- inventory: numeric, inventory levels
+- sales: numeric, actual sales/demand
+- prediction: numeric, forecasted demand
+- cutoff: datetime, cutoff dates for train/test splits
+- sample: string, 'train' or 'test'
+- lead_time: numeric, optional lead time in periods
 ```
 
-### Combining with Forecast Models
+## Safety Stock Methods
 
-The Optimizer works well with various forecasting models:
+### Z-Score Method (Default)
+`safety_stock = z_score * std_deviation_of_demand`
+- Uses statistical z-scores for service levels (e.g., 1.645 for 95%)
+- Best for stable demand patterns
 
+### Demand Variability Method
+`safety_stock = z_score * sqrt(L * σ²_demand + D² * σ²_lead_time)`
+- Incorporates demand and lead time variability
+- Best for variable environments with lead time data
+
+### Project Structure
+```
+├── src/app.py              # Streamlit dashboard
+├── utils/optimizer.py      # Core optimization engine
+├── utils/utils.py          # Data generation utilities
+├── notebooks/              # Example notebooks
+└── data/                   # Sample datasets
+```
+
+### Advanced Usage
 ```python
-# Assuming 'forecast_data' contains your predictions
-data = pd.merge(
-    supply_chain_data,
-    forecast_data[['date', 'product', 'forecast']],
-    on=['date', 'product']
+# Custom parameters
+optimizer.run_simulation(
+    strategy='min_max',
+    service_level=0.99,
+    method='demand_variability',
+    lead_time_col='lead_time'
 )
 
-# Initialize optimizer with combined data
+# Integrate with forecasting
+data = pd.merge(supply_data, forecast_data, on=['date', 'product'])
 optimizer = Optimizer(df=data, ...)
+```
+
+---
+
+**Supply Chain Optimizer** - Data-driven inventory management optimization
